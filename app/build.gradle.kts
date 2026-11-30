@@ -140,4 +140,5 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.json)
+    testImplementation(libs.onnxruntime.desktop) // mathrec end-to-end test only; skipped without the model files
 }
