@@ -27,3 +27,6 @@ keystore.properties
 # --- Misc ---
 .DS_Store
 *.log
+
+# AILASSO hook: model weights are never committed (CC BY-NC-SA)
+*.onnx

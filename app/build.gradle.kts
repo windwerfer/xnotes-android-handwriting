@@ -137,8 +137,8 @@ dependencies {
     implementation(libs.latex.renderer)
     implementation(libs.bundles.commonmark)
     debugImplementation(libs.androidx.ui.tooling)
+    implementation(project(":ailasso:android")) // AILASSO hook: the AI-lasso feature module
 
     testImplementation(libs.junit)
     testImplementation(libs.json)
-    testImplementation(libs.onnxruntime.desktop) // mathrec end-to-end test only; skipped without the model files
 }

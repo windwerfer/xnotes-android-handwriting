@@ -21,3 +21,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "xnotes"
 include(":app")
+// AILASSO hook: the AI-lasso feature lives in these two modules (see AGENTS.md)
+include(":ailasso:core")
+include(":ailasso:android")
