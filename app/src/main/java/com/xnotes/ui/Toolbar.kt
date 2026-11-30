@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -120,8 +121,10 @@ fun Toolbar(
     var switcherIndex by remember { mutableStateOf<Int?>(null) }
     var renaming by remember { mutableStateOf(false) }
     // Pinned outside the scrolling strip, so closing a split pane is always one tap away.
+    // AILASSO hook: while the AI tool is armed the gliding circle sits under its button, not under the lasso
+    val aiArmed by com.xnotes.ailasso.AiLasso.armed.collectAsState()
     ToolbarFrame(
-        armed = editor.tool,
+        armed = if (aiArmed && editor.tool == Tool.LASSO) com.xnotes.ailasso.AI_LASSO_GLIDE_KEY else editor.tool,
         trailing = {
             onClosePane?.let {
                 ClosePaneButton(it)
@@ -214,6 +217,9 @@ private fun ToolbarItemView(
         ToolbarItem.MARKUP ->
             if (editor.hasPdf) ToolButton(editor, Tool.MARKUP, toolIcons[Tool.MARKUP], configForTool, setConfigForTool)
 
+        // AILASSO hook: the AI-lasso button, arming the lasso tool in AI mode
+        ToolbarItem.AI_LASSO -> com.xnotes.ailasso.AiLassoToolbarItem(editor.tool, { editor.selectTool(Tool.LASSO) })
+
         ToolbarItem.WAND ->
             ToolbarIcon(XnotesIcons.magicWand, stringResource(R.string.tool_wand), active = editor.wandEnabled) { editor.toggleWand() }
         ToolbarItem.RULER ->
@@ -249,7 +255,9 @@ private fun ToolButton(
     setConfigForTool: (Tool?) -> Unit,
 ) {
     if (icon == null) return
-    val armed = editor.tool == tool
+    // AILASSO hook: the lasso button reads inactive while the AI tool owns the lasso gesture
+    val aiOwnsLasso by com.xnotes.ailasso.AiLasso.armed.collectAsState()
+    val armed = editor.tool == tool && !(tool == Tool.LASSO && aiOwnsLasso)
     val configurable = tool.isStroke || tool == Tool.SHAPE || tool == Tool.ERASER || tool == Tool.SELECT || tool == Tool.TEXT || tool == Tool.TEXT_BOX || tool == Tool.MARKUP || tool == Tool.TAPE || tool == Tool.INSERT_SPACE
     Box {
         ToolbarIcon(
@@ -263,6 +271,7 @@ private fun ToolButton(
             if (armed && configurable) {
                 setConfigForTool(tool)
             } else {
+                if (tool == Tool.LASSO) com.xnotes.ailasso.AiLasso.setArmed(false) // AILASSO hook: plain lasso again
                 editor.selectTool(tool)
                 setConfigForTool(null)
             }

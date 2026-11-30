@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_ai_lasso">AI lasso</string>
+    <string name="ai_mode_title">AI lasso mode</string>
+    <string name="ai_mode_continuous">Continuous</string>
+    <string name="ai_mode_lasso_background">Lasso + include background</string>
+    <string name="ai_mode_lasso_ink">Lasso, ink only</string>
+    <string name="ai_mode_coming_soon">coming soon</string>
+    <string name="ai_use_fake">Use fake recogniser (debug)</string>
+
+    <string name="ai_close">Close</string>
+    <string name="ai_cancel">Cancel</string>
+
+    <string name="model_missing_title">AI model needed</string>
+    <string name="model_missing_body">Recognising handwriting needs a model file that is not part of the app. Download it from our GitHub release page, then import it here:</string>
+    <string name="model_link_copy">Copy link</string>
+    <string name="model_link_copied">Link copied</string>
+    <string name="model_import">Import model file</string>
+    <string name="model_license_note">The model was trained on data under a non-commercial licence (MathWriting, CC BY-NC-SA 4.0), so it can\'t be bundled with the app.</string>
+    <string name="model_get_direct">Get AI model directly</string>
+    <string name="model_get_direct_note">Debug build only</string>
+    <string name="model_importing">Importing and checking the model…</string>
+    <string name="model_downloading">Downloading and checking the model…</string>
+    <string name="model_error_not_zip">That file is not a zip archive. Pick the model zip from the release page.</string>
+    <string name="model_error_wrong_file">That is not the expected model file (its checksum differs). Pick the file from the release page.</string>
+    <string name="model_error_bad_contents">The archive does not contain the expected model files.</string>
+    <string name="model_error_corrupt">A file in the archive is damaged (checksum mismatch). Download it again.</string>
+    <string name="model_error_io">The model could not be read or installed: %1$s</string>
+
+    <string name="result_title">Recognised formula</string>
+    <string name="result_running">Recognising %1$d strokes…</string>
+    <string name="result_empty">Nothing was recognised. Lasso some handwriting.</string>
+    <string name="result_failed">Recognition failed: %1$s</string>
+    <string name="result_latex">LaTeX</string>
+    <string name="result_stats">Confidence %1$d%% · %2$d ms · %3$d strokes</string>
+    <string name="result_copy">Copy LaTeX</string>
+    <string name="result_copied">LaTeX copied</string>
+</resources>

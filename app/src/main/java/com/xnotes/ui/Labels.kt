@@ -93,6 +93,7 @@ val ToolbarItem.labelRes: Int
         ToolbarItem.PAN -> R.string.tool_pan
         ToolbarItem.SELECT -> R.string.tool_select
         ToolbarItem.LASSO -> R.string.tool_lasso
+        ToolbarItem.AI_LASSO -> com.xnotes.ailasso.R.string.tool_ai_lasso // AILASSO hook: label of the AI-lasso item
         ToolbarItem.SCREENSHOT -> R.string.tool_screenshot
         ToolbarItem.WAND -> R.string.tool_wand
         ToolbarItem.TAPE -> R.string.tool_tape

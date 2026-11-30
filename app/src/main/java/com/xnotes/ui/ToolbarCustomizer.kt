@@ -446,6 +446,7 @@ private fun itemIcon(item: ToolbarItem): ImageVector = when (item) {
     ToolbarItem.PAN -> XnotesIcons.pan
     ToolbarItem.SELECT -> XnotesIcons.select
     ToolbarItem.LASSO -> XnotesIcons.lasso
+    ToolbarItem.AI_LASSO -> com.xnotes.ailasso.AiLasso.icon() // AILASSO hook: icon of the AI-lasso item
     ToolbarItem.INSERT_SPACE -> XnotesIcons.insertSpace
     ToolbarItem.SCREENSHOT -> XnotesIcons.scissors
     ToolbarItem.WAND -> XnotesIcons.magicWand

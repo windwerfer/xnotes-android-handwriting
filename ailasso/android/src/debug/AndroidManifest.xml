@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Debug builds only: the "Get AI model directly" button downloads the model release asset. Release builds
+         have no INTERNET permission and no such button (docs/agents/decisions.md D14). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+</manifest>

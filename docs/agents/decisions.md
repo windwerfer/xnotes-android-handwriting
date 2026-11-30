@@ -21,3 +21,18 @@
 **D10 CLI as a separate `cli` source set.** Uses `java.awt`/`ImageIO`, which must not enter the Android dex of core.
 
 **D11 `Recognizer` is `suspend` but core has no coroutines dependency.** Implementations run blocking inside; the Android layer picks `Dispatchers.Default`. Coroutines are a test dependency only.
+
+**D12 Model install is pure JVM in core (`ModelInstaller`, `ModelStore`).** Zip hash, zip-slip-safe unpack of the eight expected names, `SHA256SUMS` + pinned hashes, temp dir then atomic rename, verification cached by (size, mtime). The Android layer only supplies a stream (`ModelSetup`: SAF or debug download), so the whole flow is tested with small synthetic zips (hashes are constructor parameters for that). Rejected: verify on every tap (hashes 40 MB); trusting the zip's own `SHA256SUMS` alone (an attacker controls both).
+
+**D13 The AI tool is a `ToolbarItem.AI_LASSO` that arms xnotes' own lasso tool plus a flag, not a new `Tool`.** A new `Tool` would need a branch in ~15 exhaustive `when`s and pointer paths in both editors; with the flag, upstream gets one callback in `InteractionController.endLasso` (hand the strokes over instead of selecting) and a button branch. The UI is split because `ToolbarIcon`/`ToolMenu` are `internal` to `:app`: the button and mode menu are new files in `:app` (`com.xnotes.ailasso`), dialogs/state/model setup are in `:ailasso:android`. The stroke adapter (`XnotesInk`) must live in `:app` (the library cannot depend on it); it is the only xnotes-to-`InkStroke` conversion. Paged editor only; the infinite canvas bar does not offer the item yet.
+
+**D14 "Get AI model directly" is debug only, via `BuildConfig.DEBUG` of `:ailasso:android` and a debug-source-set manifest with `INTERNET`.** Release has no INTERNET permission and no button; the model-missing dialog there offers only the release-page link and file import. Rejected: a runtime toggle (a release build must be unable to go online).
+
+**D15 Release build has no ONNX Runtime.** `RecognizerHost` turns the resulting `LinkageError` into a clear "engine not included" failure. Shipping ORT in release (~20 MB native, F-Droid) is the user's call; see HANDOFF open questions.
+
+**D16 The mode menu opens on a second tap of the armed AI button, not on long-press.** That is how every configurable xnotes tool opens its menu (`ToolButton`: armed + configurable); a long-press handler would need a change to the shared `ToolbarIcon`. Modes 1 and 2 are listed, disabled, with "coming soon"; `AiMode.implemented` gates them, including a stored value.
+
+**D17 Settings (mode, debug fake flag) live in the feature's own SharedPreferences file `ailasso`**, behind `KeyValueStore`, so xnotes' `Settings.kt` is untouched and the logic is JVM-testable.
+
+**D18 Debug fake recogniser:** a switch in the mode menu, shown only when `BuildConfig.DEBUG`. With it on, the model-missing dialog is skipped and `FakeRecognizer` answers `x^{2}+1` (confidence 0.97).
+

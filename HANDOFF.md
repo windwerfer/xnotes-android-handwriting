@@ -3,7 +3,7 @@
 Branch `handwriting-latex-test`. Rules and the verify command: `AGENTS.md`. Decisions: `docs/agents/decisions.md`. Tests: `docs/agents/testing.md`. Model: `MODELS.md`. Companion project (read-only reference): `/workspace/handwriter` (Python training + export).
 
 ## Status
-S1 design done, S2 core done, S3 (this) restructure done. **Next (S4): UI + ORT on Android** (toolbar tool, mode menu, model store, result sheet).
+S1 design done, S2 core done, S3 restructure done, **S4 UI + Android wiring done for mode 3 ("Lasso, ink only")**, untested on a device. **Next (S5):** run on a phone (`docs/agents/try-on-phone.md`), then modes 1 and 2, infinite canvas, insert-as-note.
 
 ## S1: design
 
@@ -79,13 +79,44 @@ Fixtures: `ailasso/core/src/test/resources/golden/` (≈640 KB, 10 synthetic ink
 
 Removed from `:app`: all `com.xnotes.mathrec` sources, tests and fixtures (moved, not deleted).
 
+## S4: UI + Android wiring (mode 3 end to end)
+
+### What exists
+- **Button:** `ToolbarItem.AI_LASSO` (paged toolbar, default right after the lasso; stored bars get it appended after the insert-space item). Icon `ic_ai_lasso` (lasso loop + "AI"), mode badge (number 1-3). Tap = arms xnotes' lasso tool in AI mode; tap again while armed = mode menu (`ToolMenu`, the xnotes pattern; D16). The gliding circle moves under the AI button, the plain lasso button reads inactive meanwhile.
+- **Flow:** lasso gesture (xnotes' own) -> `InteractionController.endLasso` -> `AiLasso.onLasso(XnotesInk.fromSelection(...))` (ink is not selected) -> `ResultPresenter` runs `Recognizer.recognize` on `Dispatchers.Default` -> result dialog: rendered preview (`com.hrm.latex` `Latex`, already an app dependency), selectable LaTeX, confidence, ms, stroke count, Copy LaTeX / Close.
+- **Model-missing dialog** (library, strings in `ailasso/android/src/main/res/values/strings.xml`): release page link (selectable, tap opens browser, Copy link), Import model file (SAF `OpenDocument`), license note, **Get AI model directly** (debug builds only), progress and mapped errors.
+- **Model install:** `ModelInstaller`/`ModelStore` (core, D12), `ModelSetup` (stream -> temp zip -> install). Details in MODELS.md.
+- **Recogniser:** `RecognizerHost` opens `OnnxRecognizer` lazily once (threads `min(4, cores)`, greedy; beam is `RecognitionInput.beams`, not exposed in the UI). Debug builds: "Use fake recogniser" switch in the mode menu (D18). Release: no ORT, fails with "engine not included" (D15).
+- **Debug-only network:** `ailasso/android/src/debug/AndroidManifest.xml` adds INTERNET; release manifest has none (D14).
+
+### Hooks designed for the unfinished modes
+- **Mode 1 Continuous:** `PauseDetector` (pure, tested with a fake clock) is the debounce. Still to do: one call from the stroke-commit point of `InteractionController` (behind `AiLasso.mode == CONTINUOUS`) -> `strokeCommitted(now)`/`penDown(now)`; a coroutine polls `delayUntilDue`, collects the strokes added since the last suggestion near the newest one (see S1), calls the same `Recognizer`, and a new `AiDialog`/chip state shows a tap-to-accept suggestion when `confidence >= 0.9`. Set `AiMode.CONTINUOUS.implemented = true` to enable it in the menu.
+- **Mode 2 Lasso + background:** `AiLasso.onLasso` takes only ink today. Add a second argument `backgroundText: String?` filled by an `:app` helper from the PDF text layer (`platform/PdfText.kt`) for the lasso bbox; the presenter concatenates it outside the model. Not wired because PdfText needs the page's PDF object and a rect-to-runs API that is not a one-liner; set `AiMode.LASSO_BACKGROUND.implemented = true` when done.
+- **Infinite canvas:** `InfiniteToolbar` and `InfiniteInteraction.endLasso` (`CanvasSelection.items`) need the same two hooks; the item is excluded from `CANVAS_ITEMS` until then.
+- **Insert as note:** not done; no simple item-insertion API was used (Copy LaTeX only).
+
+### Upstream files touched in S4 (each line marked `AILASSO hook`)
+| File | Why |
+|---|---|
+| `app/.../core/tools/ToolbarLayout.kt` | new `ToolbarItem.AI_LASSO`, its insertion anchor and place in `DEFAULT` |
+| `app/src/test/.../ToolbarLayoutTest.kt` | the default section 3 list now includes `AI_LASSO` |
+| `app/.../ui/Toolbar.kt` | render the item; glide circle key while AI is armed; lasso button inactive while AI owns the lasso; plain lasso tap disarms AI |
+| `app/.../ui/Labels.kt` | label of the new item (string lives in `:ailasso:android`) |
+| `app/.../ui/ToolbarCustomizer.kt` | icon of the new item in the customiser |
+| `app/.../canvas/InteractionController.kt` | `endLasso`: hand the lassoed strokes to `AiLasso` instead of selecting them |
+| `gradle`, manifest | none new in S4 beyond S3; the INTERNET permission is in the library's debug manifest |
+
+New files in `:app` (not edits): `app/src/main/java/com/xnotes/ailasso/{AiLassoToolbarItem,XnotesInk}.kt`, `app/src/test/java/com/xnotes/ailasso/XnotesInkTest.kt`.
+
 ## Open questions
-1. **Release asset:** publish `handwriter-v5-colour-onnx.zip` (hashes in MODELS.md) as a GitHub release; until then `ModelBundle.DOWNLOAD_URL` is a placeholder.
+1. ~~Release asset~~ done: `model-v5` release exists, constants and hashes in `ModelBundle`/MODELS.md.
 2. **Licence:** AGPL Texo upstream vs ONNX weights loaded by an MIT app; CC BY-NC-SA (MathWriting) derivatives; ORT AAR third-party notices. Weights are not shipped; the legal question stays open.
 3. Drawing order = z-order (accepted for v1, D2).
 4. Does the training data come from OpenCV 4.x? The port matches **5.1.0** exactly; if training used 4.x AA, render the same ink with 4.x and diff.
 5. Greedy vs beam4+grammar on real handwriting (beam is implemented without the brace-grammar processor of `hw/decode.py`).
 6. Confidence threshold for continuous mode (first guess meanProb >= 0.9), tune on real ink.
 7. Eraser cuts and `straight` strokes ignored in v1.
-8. Release builds: ORT is `debugImplementation` only for now; decide release stub vs shipping ORT (size, F-Droid) in S4.
+8. Release builds: ORT is `debugImplementation` only; release recognition fails with "engine not included" (D15). Decide: ship ORT in release (~20 MB native, F-Droid) or keep the feature debug-only.
+10. Mode menu opens on a second tap, not long-press (D16); add a long-press to the shared `ToolbarIcon` if the user wants it literally.
+11. Persist settings in xnotes' own `Settings.kt`? Now a separate `ailasso` SharedPreferences (D17).
 9. `:ailasso:android:lintDebug` and `:app:minifyReleaseWithR8` pass (checked once in S3), but neither is part of the verify command.

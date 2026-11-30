@@ -2122,6 +2122,10 @@ class InteractionController(
             }.filter { it.pageIndex in drawable } // hidden paginated neighbours don't select
             if (members.isEmpty()) {
                 clearSelection()
+            } else if (com.xnotes.ailasso.AiLasso.isArmed) {
+                // AILASSO hook: the AI tool turns the lassoed ink into LaTeX instead of selecting it
+                clearSelection()
+                com.xnotes.ailasso.AiLasso.onLasso(com.xnotes.ailasso.XnotesInk.fromSelection(members, state.document.pages))
             } else {
                 setSelection(members)
             }

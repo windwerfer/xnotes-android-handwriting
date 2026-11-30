@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The xnotes lasso loop (XnotesIcons.lasso, 24x24 stroke icon) with "AI" inside. Tinted by the toolbar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M21.4 8.3Q22.9 10.4 21.7 12.8 M19.7 14.9Q17.6 16.1 15.5 17.3 M13 18.8Q10.8 19.9 8.4 19.6 M5.7 18.5Q3.7 16.9 3.6 14.4 M3.6 11.4Q3.7 9 4.9 6.9 M7.1 4.9Q9.3 3.9 11.7 4.3 M14.6 4.8Q17 5.4 19.1 6.4"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M7.6 15L10 8.8L12.4 15 M8.4 12.9H11.6 M15 8.9V15"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
