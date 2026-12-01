@@ -7,7 +7,7 @@ Debug build only (the release build has no ONNX Runtime, see decisions D15).
 . /home/box/android-sdk/env.sh && ./gradlew :app:assembleDebug --console=plain
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
-The app id is `com.xnotes.debug` (side by side with a release xnotes). The APK is ~110 MB (debug, three ABIs plus ORT).
+The app id is `com.xnotes.debug` (side by side with a release xnotes). The debug APK is ~68 MB: it packages arm64-v8a only (see the `AILASSO hook` in `app/build.gradle.kts`), so it does not run on x86_64 emulators; release builds keep all ABIs and contain no ONNX Runtime.
 
 ## 2. Get the model (pick one)
 Tap the **lasso-with-AI** button in the note toolbar (right after the lasso). With no model installed, the model dialog opens:
