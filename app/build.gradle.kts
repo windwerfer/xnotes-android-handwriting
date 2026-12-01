@@ -117,6 +117,14 @@ tasks.configureEach {
     if (name.contains("ArtProfile")) enabled = false
 }
 
+
+// AILASSO hook: debug test builds package arm64-v8a only (the ONNX Runtime AAR adds ~15 MB per ABI);
+// release keeps all ABIs and has no ONNX Runtime.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(listOf("lib/armeabi-v7a/**", "lib/x86_64/**", "lib/x86/**"))
+    }
+}
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
