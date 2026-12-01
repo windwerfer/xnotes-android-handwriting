@@ -1,0 +1,88 @@
+# AI-lasso test APK (branch handwriting-latex-test only; not part of upstream xnotes).
+# Builds the arm64 debug variant (app id com.xnotes.windwerfer.debug), signs it with the MirrorWire
+# release key from the Actions secrets, checks the certificate and replaces the asset on the
+# pre-release ailasso-test-1. Secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEYSTORE_ALIAS, KEY_PASSWORD
+# (same names and decoding as MirrorWire's build.yml).
+name: AI lasso test APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [handwriting-latex-test]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ailasso-test-apk
+  cancel-in-progress: true
+
+env:
+  EXPECTED_CERT_SHA256: 4757b5b651b55f9f8e74f0f1202f0f367a0d16d2d74c46a9bf801c9bee5acaca
+  APK_NAME: xnotes-ailasso-debug-arm64.apk
+  RELEASE_TAG: ailasso-test-1
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Release keystore
+        # Pasting into the web form can add line breaks, spaces or invisible Unicode whitespace;
+        # keep only base64 characters so base64 -d accepts it (as in MirrorWire's build.yml).
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 is not set; refusing to publish a debug-key APK"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | LC_ALL=C tr -cd 'A-Za-z0-9+/=' | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "AILASSO_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: JDK 17 and Android SDK packages
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Build signed arm64 debug APK
+        env:
+          AILASSO_KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          AILASSO_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+          AILASSO_KEY_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+        run: ./gradlew :app:assembleDebug --console=plain --no-daemon
+
+      - name: Check certificate, ABI, app id and telemetry removal
+        run: |
+          BT="$ANDROID_HOME/build-tools/35.0.0"
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          "$BT/apksigner" verify --print-certs "$APK" | grep -v '^WARNING' | tee certs.txt
+          got=$(grep -m1 'certificate SHA-256 digest' certs.txt | awk '{print $NF}')
+          if [ "$got" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::certificate SHA-256 is $got, expected $EXPECTED_CERT_SHA256"
+            exit 1
+          fi
+          "$BT/aapt2" dump badging "$APK" | grep -q "package: name='com.xnotes.windwerfer.debug'"
+          test "$("$BT/aapt2" dump badging "$APK" | grep '^native-code')" = "native-code: 'arm64-v8a'"
+          if "$BT/aapt2" dump xmltree "$APK" --file AndroidManifest.xml | grep -qi telemetry; then
+            echo "::error::ONNX Runtime telemetry provider is in the manifest"
+            exit 1
+          fi
+          cp "$APK" "$APK_NAME"
+          sha256sum "$APK_NAME" | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l "$APK_NAME"
+
+      - name: Replace the release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber -R "$GITHUB_REPOSITORY"
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"

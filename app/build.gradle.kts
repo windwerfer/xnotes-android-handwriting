@@ -59,6 +59,17 @@ android {
     }
 
     signingConfigs {
+        // AILASSO hook: the published AI-lasso test APK (debug variant) is signed in CI with the MirrorWire key
+        // from Actions secrets via these env vars (.github/workflows/ailasso-test-apk.yml). Unset = the normal
+        // Android debug key, so local builds and tests are unchanged.
+        System.getenv("AILASSO_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { ks ->
+            create("ailassoTest") {
+                storeFile = file(ks)
+                storePassword = System.getenv("AILASSO_KS_PASS")
+                keyAlias = System.getenv("AILASSO_KEY_ALIAS")
+                keyPassword = System.getenv("AILASSO_KEY_PASS")?.takeIf { it.isNotBlank() } ?: System.getenv("AILASSO_KS_PASS")
+            }
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(keystoreProperties.getProperty("storeFile"))
@@ -73,6 +84,7 @@ android {
         debug {
             applicationIdSuffix = ".windwerfer.debug" // AILASSO hook: distinct test app id (com.xnotes.windwerfer.debug) so it never replaces anyone's xnotes
             versionNameSuffix = "-debug"
+            signingConfigs.findByName("ailassoTest")?.let { signingConfig = it } // AILASSO hook: CI test-APK signing (see above)
         }
         release {
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")

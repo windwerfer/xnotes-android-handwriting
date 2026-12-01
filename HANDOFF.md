@@ -141,3 +141,9 @@ New files in `:app` (not edits): `app/src/main/java/com/xnotes/ailasso/{AiLassoT
 10. Mode menu opens on a second tap, not long-press (D16); add a long-press to the shared `ToolbarIcon` if the user wants it literally.
 11. Persist settings in xnotes' own `Settings.kt`? Now a separate `ailasso` SharedPreferences (D17).
 9. `:ailasso:android:lintDebug` and `:app:minifyReleaseWithR8` pass (checked once in S3), but neither is part of the verify command.
+
+## S6 CI-signed test APK
+- `.github/workflows/ailasso-test-apk.yml` (new, this branch only): on push to `handwriting-latex-test` (and `workflow_dispatch`, which GitHub only offers once the file is on the default branch) it builds the arm64 debug APK, signs it with the MirrorWire release key from the Actions secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEYSTORE_ALIAS`, `KEY_PASSWORD` (decoded as in MirrorWire's build.yml), fails unless the certificate SHA-256 is `4757b5b651b55f9f8e74f0f1202f0f367a0d16d2d74c46a9bf801c9bee5acaca`, checks app id / arm64 / no telemetry provider, and replaces `xnotes-ailasso-debug-arm64.apk` on the pre-release `ailasso-test-1`. Without `KEYSTORE_BASE64` it fails instead of publishing a debug-key APK.
+- `app/build.gradle.kts`: `AILASSO hook` signing config `ailassoTest`, created only when `AILASSO_KEYSTORE` is set (with `AILASSO_KS_PASS`, `AILASSO_KEY_ALIAS`, `AILASSO_KEY_PASS`) and used by the debug build type. Unset = Android debug key, so local builds and tests are unchanged.
+- Commits whose message contains `[skip ci]` do not trigger the workflow.
+
