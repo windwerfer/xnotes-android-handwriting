@@ -94,7 +94,7 @@ Removed from `:app`: all `com.xnotes.mathrec` sources, tests and fixtures (moved
 ### Hooks designed for the unfinished modes
 - **Mode 1 Continuous:** `PauseDetector` (pure, tested with a fake clock) is the debounce. Still to do: one call from the stroke-commit point of `InteractionController` (behind `AiLasso.mode == CONTINUOUS`) -> `strokeCommitted(now)`/`penDown(now)`; a coroutine polls `delayUntilDue`, collects the strokes added since the last suggestion near the newest one (see S1), calls the same `Recognizer`, and a new `AiDialog`/chip state shows a tap-to-accept suggestion when `confidence >= 0.9`. Set `AiMode.CONTINUOUS.implemented = true` to enable it in the menu.
 - **Mode 2 Lasso + background:** `AiLasso.onLasso` takes only ink today. Add a second argument `backgroundText: String?` filled by an `:app` helper from the PDF text layer (`platform/PdfText.kt`) for the lasso bbox; the presenter concatenates it outside the model. Not wired because PdfText needs the page's PDF object and a rect-to-runs API that is not a one-liner; set `AiMode.LASSO_BACKGROUND.implemented = true` when done.
-- **Infinite canvas:** `InfiniteToolbar` and `InfiniteInteraction.endLasso` (`CanvasSelection.items`) need the same two hooks; the item is excluded from `CANVAS_ITEMS` until then.
+- **Infinite canvas:** done in S5.
 - **Insert as note:** not done; no simple item-insertion API was used (Copy LaTeX only).
 
 ### Upstream files touched in S4 (each line marked `AILASSO hook`)
@@ -109,6 +109,25 @@ Removed from `:app`: all `com.xnotes.mathrec` sources, tests and fixtures (moved
 | `gradle`, manifest | none new in S4 beyond S3; the INTERNET permission is in the library's debug manifest |
 
 New files in `:app` (not edits): `app/src/main/java/com/xnotes/ailasso/{AiLassoToolbarItem,XnotesInk}.kt`, `app/src/test/java/com/xnotes/ailasso/XnotesInkTest.kt`.
+
+## S5: AI lasso on the infinite canvas
+
+### What changed
+- `ToolbarItem.AI_LASSO` is now in `CANVAS_ITEMS` and in `CANVAS_DEFAULT` (right after the lasso). `InfiniteToolbar` renders the same `AiLassoToolbarItem` (arming via `editor.armTool(Tool.LASSO)`), moves the glide circle under it while armed, shows the plain lasso inactive meanwhile and disarms AI on a plain lasso tap (mirrors the paged bar).
+- `InfiniteInteraction.endLasso`: with AI armed and a non-empty lasso, the lassoed items go to `AiLasso.onLasso(XnotesInk.fromCanvasItems(members, candidates))` and are not selected. Empty lasso behaves as before.
+- Adapter: `XnotesInk.fromCanvasItems(members, zOrdered)`: same `Stroke` class as on pages, so `toInk` is shared; coordinates are canvas content space (the renderer normalises scale), drawing order = z-order of the `itemsIn` list (back to front), highlighter/non-stroke items skipped (D2 rules).
+- Stored bars: `insertMissing` tries the insert-space anchor first and, for `AI_LASSO` only, falls back to the lasso, so stored canvas bars (no insert-space) get the button after the lasso; paged stored bars are unchanged. See D20.
+- Tests: `ToolbarLayoutTest` (canvas default placement, stored canvas bar migration), `XnotesInkTest.canvasItemsKeepZOrderAndSkipNonInk`.
+
+### Upstream files touched in S5 (each marked `AILASSO hook`)
+| File | Why |
+|---|---|
+| `app/.../core/tools/ToolbarLayout.kt` | `AI_LASSO` in `CANVAS_ITEMS` and `CANVAS_DEFAULT`; lasso fallback anchor for stored bars |
+| `app/.../ui/InfiniteToolbar.kt` | render the item; glide key; lasso button inactive while AI owns the lasso; plain lasso tap disarms AI |
+| `app/.../ui/InfiniteInteraction.kt` | `endLasso`: hand the lassoed strokes to `AiLasso` instead of selecting |
+| `app/src/test/.../ToolbarLayoutTest.kt` | two new canvas tests |
+
+`XnotesInk.kt` and `XnotesInkTest.kt` are our own files (extended). Not verifiable without a device: the button, gesture and sheet on the canvas, and that lasso coordinates in a zoomed/panned canvas come out right (only unit-tested).
 
 ## Open questions
 1. ~~Release asset~~ done: `model-v5` release exists, constants and hashes in `ModelBundle`/MODELS.md.

@@ -244,6 +244,22 @@ class ToolbarLayoutTest {
         assertTrue(back.sections.last().entries.any { it.item == ToolbarItem.IMAGE && it.visible })
     }
 
+    // AILASSO hook: the AI-lasso button on the canvas bar
+    @Test fun theCanvasDefaultPutsTheAiLassoRightAfterTheLasso() {
+        val items = ToolbarLayout.CANVAS_DEFAULT.items()
+        assertTrue(ToolbarItem.AI_LASSO in ToolbarLayout.CANVAS_ITEMS)
+        assertEquals(items.indexOf(ToolbarItem.LASSO) + 1, items.indexOf(ToolbarItem.AI_LASSO))
+    }
+
+    // AILASSO hook: a stored canvas bar (no insert-space item there) gets the button after the lasso
+    @Test fun aStoredCanvasBarGetsTheAiLassoAfterTheLasso() {
+        val raw = listOf(listOf("pen" to true, "lasso" to false, "wand" to true))
+        val back = ToolbarLayout.fromRaw(raw, ToolbarLayout.CANVAS_ITEMS, ToolbarLayout.CANVAS_DEFAULT)
+        val items = back.items()
+        assertEquals(items.indexOf(ToolbarItem.LASSO) + 1, items.indexOf(ToolbarItem.AI_LASSO))
+        assertTrue(back.sections.flatMap { it.entries }.single { it.item == ToolbarItem.AI_LASSO }.visible)
+    }
+
     @Test fun anEmptyCanvasLayoutFallsBackToTheCanvasDefault() {
         assertEquals(
             ToolbarLayout.CANVAS_DEFAULT,

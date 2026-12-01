@@ -41,7 +41,7 @@ enum class ToolbarItem(val id: String) {
     /** Notes only: opens and closes room on a page. Last, so a stored bar missing older items too still gets it right after the lasso. */
     INSERT_SPACE("insert_space"),
 
-    // AILASSO hook: the AI-lasso toolbar button (lasso handwriting to LaTeX). Paged bar only for now.
+    // AILASSO hook: the AI-lasso toolbar button (lasso handwriting to LaTeX). Both bars.
     AI_LASSO("ai_lasso");
 
     companion object {
@@ -124,8 +124,8 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
     }
 
     private fun insertMissing(item: ToolbarItem): ToolbarLayout {
-        val anchor = INSERT_AFTER[item]
-        if (anchor != null) {
+        // AILASSO hook: the canvas bar has no insert-space item, so the AI button falls back to sitting after the lasso
+        for (anchor in listOfNotNull(INSERT_AFTER[item], if (item == ToolbarItem.AI_LASSO) ToolbarItem.LASSO else null)) {
             sections.forEachIndexed { si, sec ->
                 val i = sec.entries.indexOfFirst { it.item == anchor }
                 if (i >= 0) {
@@ -161,6 +161,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
             ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.WAND,
             ToolbarItem.TAPE, ToolbarItem.SHAPE,
             ToolbarItem.IMAGE, ToolbarItem.COLORS, ToolbarItem.UNDO, ToolbarItem.REDO,
+            ToolbarItem.AI_LASSO, // AILASSO hook: the AI-lasso button on the canvas bar too
         )
 
         /** Everything the paged bar can hold: the whole enum. Page, zoom and view settings live behind the gear on both bars. */
@@ -188,7 +189,7 @@ data class ToolbarLayout(val sections: List<ToolbarSection>) {
                 ToolbarItem.PEN, ToolbarItem.DASHED, ToolbarItem.CALLIGRAPHY, ToolbarItem.SPEED,
                 ToolbarItem.TAPER, ToolbarItem.HIGHLIGHTER, ToolbarItem.ERASER,
             ),
-            listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO),
+            listOf(ToolbarItem.PAN, ToolbarItem.SELECT, ToolbarItem.LASSO, ToolbarItem.AI_LASSO /* AILASSO hook */),
             listOf(ToolbarItem.WAND, ToolbarItem.TAPE, ToolbarItem.SHAPE),
             listOf(ToolbarItem.IMAGE),
             listOf(ToolbarItem.COLORS),

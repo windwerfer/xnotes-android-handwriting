@@ -42,4 +42,14 @@ class XnotesInkTest {
         val ink = XnotesInk.fromSelection(listOf(Selected(0, p0.items[0]), Selected(1, s1), Selected(1, s2)), listOf(p0, p1))
         assertEquals(listOf(7f, 3f), ink.map { it.points.first().x })
     }
+
+    @Test fun canvasItemsKeepZOrderAndSkipNonInk() {
+        val a = stroke(Tool.PEN, 0.0 to 0.0, 1.0 to 1.0)
+        val b = stroke(Tool.HIGHLIGHTER, 5.0 to 5.0, 6.0 to 6.0)
+        val c = stroke(Tool.PEN, 900.0 to -40.0, 905.0 to -41.0)
+        val d = stroke(Tool.PEN, 3.0 to 3.0, 4.0 to 4.0)
+        // Members come in selection order, d is not lassoed; the result follows the z-ordered list.
+        val ink = XnotesInk.fromCanvasItems(listOf(c, b, a), listOf(a, b, c, d))
+        assertEquals(listOf(0f to 0f, 900f to -40f), ink.map { it.points.first().x to it.points.first().y })
+    }
 }

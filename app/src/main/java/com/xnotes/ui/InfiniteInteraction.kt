@@ -1176,7 +1176,14 @@ class InfiniteInteraction(
         val sel = selection()
         if (sel != null && lassoPoints.size >= 3) {
             val bounds = Rect.bounding(lassoPoints)
-            sel.select(SelectionMath.lassoMembers(itemsIn(bounds), lassoPoints.toList()))
+            val candidates = itemsIn(bounds)
+            val members = SelectionMath.lassoMembers(candidates, lassoPoints.toList())
+            if (members.isNotEmpty() && com.xnotes.ailasso.AiLasso.isArmed) {
+                // AILASSO hook: the AI tool turns the lassoed ink into LaTeX instead of selecting it
+                com.xnotes.ailasso.AiLasso.onLasso(com.xnotes.ailasso.XnotesInk.fromCanvasItems(members, candidates))
+            } else {
+                sel.select(members)
+            }
         }
         lassoPoints.clear()
         onSelectionChanged()

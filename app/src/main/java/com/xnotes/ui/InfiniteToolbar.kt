@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,8 +83,10 @@ fun InfiniteToolbar(
     var switcherIndex by remember { mutableStateOf<Int?>(null) }
 
     // Pinned outside the scrolling strip, so closing a split pane is always one tap away.
+    // AILASSO hook: while the AI tool is armed the gliding circle sits under its button, not under the lasso
+    val aiArmed by com.xnotes.ailasso.AiLasso.armed.collectAsState()
     ToolbarFrame(
-        armed = editor.tool,
+        armed = if (aiArmed && editor.tool == Tool.LASSO) com.xnotes.ailasso.AI_LASSO_GLIDE_KEY else editor.tool,
         trailing = {
             onClosePane?.let {
                 ClosePaneButton(it)
@@ -106,7 +109,7 @@ fun InfiniteToolbar(
                         if (icon != null) {
                             Box {
                                 // Tapping the armed tool again opens its settings, as the paged bar does.
-                                val armed = editor.tool == tool
+                                val armed = editor.tool == tool && !(tool == Tool.LASSO && aiArmed) // AILASSO hook: inactive while AI owns the lasso
                                 val configurable = tool.isStroke || tool == Tool.ERASER || tool == Tool.SHAPE || tool == Tool.SELECT || tool == Tool.TAPE
                                 ToolbarIcon(
                                     icon,
@@ -121,7 +124,10 @@ fun InfiniteToolbar(
                                         tool == Tool.SELECT && editor.tool == tool -> selectOpen = true
                                         tool == Tool.TAPE && editor.tool == tool -> tapeOpen = true
                                         tool.isStroke && editor.tool == tool -> penOpen = tool
-                                        else -> editor.armTool(tool)
+                                        else -> {
+                                            if (tool == Tool.LASSO) com.xnotes.ailasso.AiLasso.setArmed(false) // AILASSO hook: plain lasso again
+                                            editor.armTool(tool)
+                                        }
                                     }
                                 }
                                 // The very popups the paged toolbar opens, not lookalikes: same
@@ -134,6 +140,9 @@ fun InfiniteToolbar(
                             }
                         }
                     }
+
+                    // AILASSO hook: the AI-lasso button, arming the lasso tool in AI mode
+                    ToolbarItem.AI_LASSO -> com.xnotes.ailasso.AiLassoToolbarItem(editor.tool, { editor.armTool(Tool.LASSO) })
 
                     ToolbarItem.WAND -> ToolbarIcon(
                         XnotesIcons.magicWand,
