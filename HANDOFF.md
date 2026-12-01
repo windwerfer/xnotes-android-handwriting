@@ -75,6 +75,8 @@ Fixtures: `ailasso/core/src/test/resources/golden/` (≈640 KB, 10 synthetic ink
 | `build.gradle.kts` | declare android-library, kotlin-jvm, ktlint plugins (`apply false`) |
 | `gradle/libs.versions.toml` | ktlint plugin version, plugin aliases, `onnxruntime-android`, `kotlinx-coroutines-core` (S2 already added `onnxruntime-desktop`) |
 | `app/build.gradle.kts` | `implementation(project(":ailasso:android"))`; removed S2's `testImplementation(libs.onnxruntime.desktop)` (moved to core) |
+| `app/build.gradle.kts` (later) | debug only: arm64-v8a packaging (`androidComponents` block) and app id suffix `.windwerfer.debug` |
+| `app/src/debug/res/values/strings.xml` (new, debug source set) | debug launcher label "xnotes AI (test)" |
 | `.gitignore` | `*.onnx` |
 
 Removed from `:app`: all `com.xnotes.mathrec` sources, tests and fixtures (moved, not deleted).

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AILASSO hook: launcher label of the AI-lasso test build (debug only; release keeps "xnotes"). -->
+<resources>
+    <string name="app_name" translatable="false">xnotes AI (test)</string>
+</resources>

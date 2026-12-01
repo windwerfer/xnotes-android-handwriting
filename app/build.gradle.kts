@@ -71,7 +71,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".windwerfer.debug" // AILASSO hook: distinct test app id (com.xnotes.windwerfer.debug) so it never replaces anyone's xnotes
             versionNameSuffix = "-debug"
         }
         release {

@@ -7,7 +7,7 @@ Debug build only (the release build has no ONNX Runtime, see decisions D15).
 . /home/box/android-sdk/env.sh && ./gradlew :app:assembleDebug --console=plain
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
-The app id is `com.xnotes.debug` (side by side with a release xnotes). The debug APK is ~68 MB: it packages arm64-v8a only (see the `AILASSO hook` in `app/build.gradle.kts`), so it does not run on x86_64 emulators; release builds keep all ABIs and contain no ONNX Runtime.
+The app id is `com.xnotes.windwerfer.debug` and the launcher label "xnotes AI (test)" (side by side with any xnotes install). The debug APK is ~68 MB: it packages arm64-v8a only (see the `AILASSO hook` in `app/build.gradle.kts`), so it does not run on x86_64 emulators; release builds keep all ABIs and contain no ONNX Runtime.
 
 ## 2. Get the model (pick one)
 Tap the **lasso-with-AI** button in the note toolbar (right after the lasso). With no model installed, the model dialog opens:
@@ -17,7 +17,7 @@ Tap the **lasso-with-AI** button in the note toolbar (right after the lasso). Wi
   `adb push /workspace/release_v5/handwriter-v5-fp16.zip /sdcard/Download/` then **Import model file**.
 - **No model at all:** tap the AI button twice (second tap opens the mode menu) and switch **Use fake recogniser (debug)** on: every lasso answers `x^{2}+1`, which exercises the UI end to end.
 
-The model lives in `files/ailasso/model-v5/` of the app. To start over: Android settings, Apps, xnotes debug, Storage, Clear data.
+The model lives in `files/ailasso/model-v5/` of the app. To start over: Android settings, Apps, xnotes AI (test), Storage, Clear data.
 
 ## 3. Test mode 3 (lasso, ink only)
 1. Open a note (the paged editor; the infinite canvas bar does not have the button yet) and write a formula with the pen.
