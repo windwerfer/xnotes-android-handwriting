@@ -66,6 +66,8 @@ class OnnxRecognizer private constructor(
             val files = listOf(ModelBundle.ENCODER, ModelBundle.DECODER, ModelBundle.TOKENIZER).map { File(modelDir, it) }
             files.firstOrNull { !it.isFile }?.let { throw java.io.FileNotFoundException(it.path) }
             val env = OrtEnvironment.getEnvironment()
+            // No usage telemetry from ONNX Runtime (its Android startup provider is also removed in the manifest).
+            runCatching { env.setTelemetry(false) }
             val opts = OrtSession.SessionOptions().apply { setIntraOpNumThreads(threads) }
             val enc = env.createSession(files[0].path, opts)
             val dec = env.createSession(files[1].path, opts)

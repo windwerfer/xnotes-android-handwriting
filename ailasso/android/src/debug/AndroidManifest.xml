@@ -1,7 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Debug builds only: the "Get AI model directly" button downloads the model release asset. Release builds
          have no INTERNET permission and no such button (docs/agents/decisions.md D14). -->
     <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- AILASSO hook: the onnxruntime-android AAR auto-starts Microsoft's 1DS usage telemetry through this provider
+         and asks for ACCESS_NETWORK_STATE only for it. Removed so the app sends no ONNX Runtime telemetry. -->
+    <uses-permission
+        android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" />
+
+    <application>
+        <provider
+            android:name="ai.onnxruntime.TelemetryInitializer"
+            android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+            tools:node="remove" />
+    </application>
 </manifest>

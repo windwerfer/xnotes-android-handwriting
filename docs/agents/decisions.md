@@ -36,3 +36,5 @@
 
 **D18 Debug fake recogniser:** a switch in the mode menu, shown only when `BuildConfig.DEBUG`. With it on, the model-missing dialog is skipped and `FakeRecognizer` answers `x^{2}+1` (confidence 0.97).
 
+**D19 No ONNX Runtime telemetry.** The `onnxruntime-android` 1.32.0 AAR auto-starts Microsoft's 1DS telemetry client through a `ContentProvider` (`ai.onnxruntime.TelemetryInitializer`) and requests `ACCESS_NETWORK_STATE` for it. Its Java side collects language tag, time zone, device class (phone/PC), manufacturer/model, a device id derived from `ANDROID_ID`, network cost and power/battery state, and hands them to the native 1DS uploader. We remove the provider and the permission with `tools:node="remove"` in `ailasso/android/src/debug/AndroidManifest.xml` and call `OrtEnvironment.setTelemetry(false)` in `OnnxRecognizer.open`. Release builds contain no ONNX Runtime. Rejected: leaving it on (unexpected network traffic from a notes app).
+
