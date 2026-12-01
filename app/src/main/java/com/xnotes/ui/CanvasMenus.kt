@@ -88,6 +88,12 @@ interface SelectionMenuHost : SwatchHost {
      */
     fun setSelectedBoxStyle(style: com.xnotes.core.model.BoxStyle, preview: Boolean = false) {}
 
+    /** AILASSO hook: the replaced formula selected on its own, which the bar offers to turn back into its ink. */
+    fun selectedFormula(): com.xnotes.core.model.ImageItem? = null
+
+    /** AILASSO hook: bring back the ink [selectedFormula] replaced and drop the formula, as one undo step. */
+    fun restoreSelectedInk() {}
+
     /** The audio pill selected on its own, which the bar offers to play. */
     fun selectedAudio(): com.xnotes.core.model.AudioItem?
 
@@ -204,8 +210,9 @@ fun SelectionMenu(
     val audio = host.selectedAudio()
     val crops = host.canCropSelection()
     val textBox = host.selectedTextBox()
+    val formula = host.selectedFormula() // AILASSO hook
     val barHeightPx = with(density) { 48.dp.toPx() }
-    val barWidthPx = with(density) { ((6 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (textBox != null) 2 else 0)) * 46 + 8).dp.toPx() }
+    val barWidthPx = with(density) { ((6 + (if (audio != null) 1 else 0) + (if (crops) 1 else 0) + (if (textBox != null) 2 else 0) + (if (formula != null) 1 else 0)) * 46 + 8).dp.toPx() }
     val gap = with(density) { 10.dp.toPx() }
     val centerX = ((rect.left + rect.right) / 2.0).toFloat()
     val xPx = (centerX - barWidthPx / 2f).coerceAtLeast(with(density) { 8.dp.toPx() })
@@ -230,6 +237,10 @@ fun SelectionMenu(
                 ActionIcon(if (playing) XnotesIcons.pause else XnotesIcons.play, stringResource(if (playing) R.string.audio_pause else R.string.audio_play)) { host.playSelectedAudio() }
             }
             if (crops) ActionIcon(XnotesIcons.crop, stringResource(R.string.crop)) { host.startCrop() }
+            // AILASSO hook: the only edit option of a replaced formula for now (alternatives and LaTeX editing come later)
+            if (formula != null) {
+                ActionIcon(XnotesIcons.undo, stringResource(com.xnotes.ailasso.R.string.formula_restore_ink)) { host.restoreSelectedInk() }
+            }
             if (textBox != null) {
                 ActionIcon(XnotesIcons.edit, stringResource(R.string.edit_text)) { host.editSelectedTextBox() }
                 Box {

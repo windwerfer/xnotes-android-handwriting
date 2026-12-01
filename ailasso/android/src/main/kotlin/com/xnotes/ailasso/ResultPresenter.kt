@@ -1,5 +1,6 @@
 package com.xnotes.ailasso
 
+import com.xnotes.ailasso.core.FormulaAlternative
 import com.xnotes.ailasso.core.InkStroke
 import com.xnotes.ailasso.core.RecognitionInput
 import com.xnotes.ailasso.core.Recognizer
@@ -16,7 +17,14 @@ sealed interface ResultState {
 
     data class Running(val strokes: Int) : ResultState
 
-    data class Done(val latex: String, val confidence: Double, val millis: Long, val strokes: Int) : ResultState
+    data class Done(
+        val latex: String,
+        val confidence: Double,
+        val millis: Long,
+        val strokes: Int,
+        /** Beam top-k, best first; empty while the recogniser only runs greedy (step b of the formula roadmap). */
+        val alternatives: List<FormulaAlternative> = emptyList(),
+    ) : ResultState
 
     /** Nothing usable was selected (no strokes) or the model returned nothing. */
     data class Empty(val strokes: Int) : ResultState

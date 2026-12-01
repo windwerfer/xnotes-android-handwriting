@@ -295,6 +295,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         item.sync?.let { writeSync(j, it) }
         if (item.locked) j.name("locked").value(true)
         item.group?.let { j.name("group").value(it) }
+        com.xnotes.ailasso.FormulaLink.write(j, item.formula) { writeStroke(j, it) } // AILASSO hook: additive keys, none unless replaced
         j.endObject()
     }
 
@@ -637,6 +638,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         val sync: SyncMark?,
         val group: Int? = null,
         val part: Rect? = null,
+        val formula: com.xnotes.ailasso.FormulaLink? = null, // AILASSO hook
     ) : Pending(index, asset)
 
     private class PendingAudio(
@@ -789,6 +791,9 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
         var rgba: Rgba? = null
         var cuts: List<CutEdge> = emptyList()
         var part: Rect? = null
+        // AILASSO hook: a replaced formula's metadata and hidden strokes ride on its image item
+        var formulaMeta: String? = null
+        var formulaInk: List<CanvasItem> = emptyList()
     }
 
     /** Stroke config fields as written; null = absent, so defaults resolve exactly as before. */
@@ -868,6 +873,9 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
                 "rgba" -> s.rgba = rgbaOrNull(p)
                 "cuts" -> s.cuts = parseCuts(p)
                 "part" -> s.part = rectOrNull(p)?.let { partWithin(it) }
+                // AILASSO hook: additive keys of a replaced formula, skipped by builds that do not know them
+                com.xnotes.ailasso.FormulaLink.KEY_META -> s.formulaMeta = stringOrNull(p)
+                com.xnotes.ailasso.FormulaLink.KEY_INK -> s.formulaInk = ArrayList<CanvasItem>().also { parseItems(p, it, ArrayList(), glue) }
                 else -> p.skipValue()
             }
         }
@@ -883,6 +891,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
                         PendingImage(
                             items.size + pending.size, asset, s.rect, s.srcW, s.srcH,
                             s.orientation, s.angle, Flip.fromId(s.flip), s.locked, s.id, sync, s.group, s.part,
+                            com.xnotes.ailasso.FormulaLink.read(s.formulaMeta, s.formulaInk), // AILASSO hook
                         ),
                     )
                 }
@@ -1196,6 +1205,7 @@ class CanvasCodec(private val imageCodec: ImageCodec, private val textMeasurer: 
                 it.locked = spec.locked
                 it.sync = spec.sync
                 it.group = spec.group
+                it.formula = spec.formula // AILASSO hook
             }
     }
 

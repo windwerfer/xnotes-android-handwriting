@@ -7,13 +7,15 @@
 4. **Android module** (`:ailasso:android:testDebugUnitTest`, part of `testDebugUnitTest`, plain JVM, no Robolectric): `AiLassoSettingsTest` (mode persistence/fallbacks), `PauseDetectorTest` (continuous-mode debounce, fake clock), `ResultPresenterTest` (result states with `FakeRecognizer`), `ModelSetupTest` (import/download flow with synthetic zips and streams).
 5. **Installer** (`ModelInstallerTest` in core): synthetic zips: good, bad zip hash, not a zip, bad file hash, zip-slip, unexpected entry/folder, missing file, pinned-hash mismatch; with the real zip present, a full install + cache check.
 6. **Stroke adapter** (`XnotesInkTest` in `:app`): plain JVM; xnotes `Stroke`/`Page` are pure Kotlin.
-7. **Device** (not automatable here), everything below is unverified until run on a phone:
+7. **Formula object (Replace / Restore, S7)**, plain JVM: core `FormulaReplacementTest`, `FormulaPlacementTest`, `ExchangeTest`; `:app` `FormulaReplacerTest`, `FormulaCommandsTest` (real `History` + `Page` / `InfiniteDocument`), `FormulaCodecTest` (both codecs, old reader simulated by renamed keys). A fake `FormulaRenderer` writes a stub PNG, so no Bitmap is needed.
+8. **Device** (not automatable here), everything below is unverified until run on a phone:
    - the SAF file picker and the import of a real 37 MB zip from storage;
    - the debug direct download (network, GitHub redirect);
    - real ORT on Android: load time, memory, recognition speed, `min(4, cores)` threads;
    - the toolbar button, badge, glide circle, mode menu, lasso gesture with the pen, the two dialogs (layout, keyboard, rotation);
    - the LaTeX preview rendering of real model output (`com.hrm.latex` composable);
    - the release (R8) build behaviour with no ORT.
+   - **Replace / Restore (S7):** the formula picture really drawn by `MathRendering` (sharpness, colour = ink colour, also on a dark theme), its size/position against the handwriting in both modes, move/resize/copy/delete of the picture, Restore ink from the selection bar (placement of the ink after moving or scaling the formula), undo/redo of Replace and Restore with the real undo buttons (paged repaint of the touched regions, canvas GPU update), save and reopen (formula still there, Restore still works), PDF export / thumbnail show only the formula while ink is hidden, a lasso over a picture plus ink, behaviour with the engine still loading (Replace says it could not draw).
 
 CLI for manual checks: `./gradlew :ailasso:core:recognize --args="strokes.json out.png [modelDir]"` (paths relative to the repo root; strokes are `[[[x,y],...],...]`). The PNG is pixel-identical to the golden render but not byte-identical (different PNG encoder).
 

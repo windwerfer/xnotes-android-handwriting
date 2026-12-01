@@ -27,3 +27,13 @@ The model lives in `files/ailasso/model-v5/` of the app. To start over: Android 
 5. Tap the AI button again while armed to open the mode menu (modes 1 and 2 are disabled, "coming soon"). Tap the plain lasso or another tool to leave AI mode.
 
 First recognition loads the model (a few seconds); later ones reuse it. Report: load time, recognition time shown in the sheet, whether the LaTeX is right, and any crash (`adb logcat -s AndroidRuntime`).
+
+## 4. Replace and Restore ink (both modes)
+1. Lasso handwriting with the AI tool as in section 3. When the sheet shows the result, tap **Replace** (next to Copy LaTeX). The ink disappears and the formula is drawn in its place, fitted into the box the handwriting covered, in the ink's colour. If the formula cannot be drawn the sheet says so and the ink stays.
+2. The formula is a normal picture: tap it with the selection or lasso tool to select, then move, resize, copy, duplicate or delete it with the usual handles and bar.
+3. With the formula selected on its own, the selection bar has a **Restore ink** button (curved-arrow icon, first in the bar). It removes the formula and puts the strokes back, following the formula if you moved or resized it.
+4. **Undo / redo** work for both Replace and Restore (one step each).
+5. Repeat in a paged note and on the infinite canvas (zoomed, panned, far from the origin). Save, close and reopen the note: the formula is still there and Restore ink still works. Export to PDF or look at the note thumbnail while a formula is in place: only the formula shows, not the hidden ink.
+6. Open such a note in an xnotes build without this feature: the formula is an ordinary picture and the hidden ink is lost when that build saves (HANDOFF S7).
+
+Report: how the formula compares in size and colour with the handwriting (also on a dark theme), sharpness when zoomed in, any lag between tapping Replace and the formula appearing, and anything odd after undo/redo.

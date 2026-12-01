@@ -35,4 +35,7 @@
     <string name="result_stats">Confidence %1$d%% · %2$d ms · %3$d strokes</string>
     <string name="result_copy">Copy LaTeX</string>
     <string name="result_copied">LaTeX copied</string>
+    <string name="result_replace">Replace</string>
+    <string name="result_replace_failed">This formula could not be drawn, so the ink was left as it is.</string>
+    <string name="formula_restore_ink">Restore ink</string>
 </resources>

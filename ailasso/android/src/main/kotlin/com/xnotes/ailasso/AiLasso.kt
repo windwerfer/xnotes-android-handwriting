@@ -44,6 +44,10 @@ object AiLasso {
     private val modeFlow = MutableStateFlow(AiMode.DEFAULT)
     private val dialogFlow = MutableStateFlow(AiDialog.NONE)
     private val fakeFlow = MutableStateFlow(false)
+    private val replaceErrorFlow = MutableStateFlow(false)
+    private var target: ReplaceTarget? = null
+    private var replacing = false
+    private var appFilesDir: File? = null
 
     /** Whether the AI tool is the one armed (the host arms its lasso tool and sets this). Read on lasso end. */
     val armed: StateFlow<Boolean> = armedFlow
@@ -59,10 +63,20 @@ object AiLasso {
 
     val isArmed: Boolean get() = armedFlow.value
 
+    /** True while the result sheet's Replace button has a host to talk to. */
+    internal val canReplace: Boolean get() = target != null
+
+    /** True after a Replace that could not draw the formula, so the sheet can say so. */
+    internal val replaceError: StateFlow<Boolean> = replaceErrorFlow
+
+    /** Scratch directory for rendered formula pictures: cache, wiped once per process by the host's renderer. */
+    val formulaDir: File get() = File(checkNotNull(appFilesDir) { "AiLasso.init(context) was not called" }, "formulas")
+
     /** Idempotent; called from the toolbar item before anything else. */
     fun init(context: Context) {
         if (parts != null) return
         val app = context.applicationContext
+        appFilesDir = File(app.cacheDir, "ailasso")
         val settings = AiLassoSettings(SharedPrefsStore(app))
         val store = ModelStore(File(app.filesDir, "ailasso"))
         val host = RecognizerHost(store, settings)
@@ -99,9 +113,14 @@ object AiLasso {
         }
     }
 
-    /** The lasso caught [strokes] (drawing order, page coordinates): recognise them and show the result sheet. */
-    fun onLasso(strokes: List<InkStroke>) {
+    /**
+     * The lasso caught [strokes] (drawing order, page coordinates): recognise them and show the result sheet.
+     * With a [replaceTarget] the sheet also offers "Replace" (ink hidden behind the formula); without one it does not.
+     */
+    fun onLasso(strokes: List<InkStroke>, replaceTarget: ReplaceTarget? = null) {
         val p = requireParts()
+        target = replaceTarget
+        replaceErrorFlow.value = false
         if (!p.host.isReady()) {
             p.setup.reset()
             dialogFlow.value = AiDialog.MODEL_MISSING
@@ -112,7 +131,24 @@ object AiLasso {
         job = scope.launch { p.presenter.recognize(strokes) }
     }
 
+    /** Replace tapped on a finished result: the host swaps ink for formula, then the sheet closes. */
+    internal fun replaceWithResult() {
+        val done = resultState.value as? ResultState.Done ?: return
+        val t = target ?: return
+        if (replacing) return
+        replacing = true
+        replaceErrorFlow.value = false
+        scope.launch {
+            try {
+                if (t.replace(done.latex, done.confidence, done.alternatives)) dismissDialog() else replaceErrorFlow.value = true
+            } finally {
+                replacing = false
+            }
+        }
+    }
+
     fun dismissDialog() {
+        target = null
         job?.cancel()
         requireParts().presenter.dismiss()
         dialogFlow.value = AiDialog.NONE

@@ -1989,6 +1989,15 @@ class Editor(context: Context, val pane: Pane = Pane.PRIMARY) : ToolPopupHost, S
         refreshView()
     }
 
+    // AILASSO hook: "Restore ink" on a replaced formula, from the selection menu
+    override fun selectedFormula(): com.xnotes.core.model.ImageItem? = com.xnotes.ailasso.AiHooks.selectedFormula(controller.selectedItems())
+
+    override fun restoreSelectedInk() {
+        val formula = selectedFormula() ?: return
+        controller.clearSelection()
+        com.xnotes.ailasso.AiHooks.pagedRestore(formula, state, history) { refreshContent() }
+    }
+
     override fun selectedAudio(): com.xnotes.core.model.AudioItem? = controller.selectedItems().singleOrNull() as? com.xnotes.core.model.AudioItem
 
     override fun playSelectedAudio() {

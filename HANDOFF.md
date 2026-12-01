@@ -3,7 +3,7 @@
 Branch `handwriting-latex-test`. Rules and the verify command: `AGENTS.md`. Decisions: `docs/agents/decisions.md`. Tests: `docs/agents/testing.md`. Model: `MODELS.md`. Companion project (read-only reference): `/workspace/handwriter` (Python training + export).
 
 ## Status
-S1 design done, S2 core done, S3 restructure done, **S4 UI + Android wiring done for mode 3 ("Lasso, ink only")**, untested on a device. **Next (S5):** run on a phone (`docs/agents/try-on-phone.md`), then modes 1 and 2, infinite canvas, insert-as-note.
+S1 design done, S2 core done, S3 restructure done, **S4 UI + Android wiring done for mode 3 ("Lasso, ink only")**, untested on a device. **S5 canvas and S6 CI done; S7 Replace/Restore (formula replaces ink, restorable) done, untested on a device.** **Next:** run on a phone (`docs/agents/try-on-phone.md`), then modes 1 and 2, infinite canvas, insert-as-note.
 
 ## S1: design
 
@@ -147,3 +147,46 @@ New files in `:app` (not edits): `app/src/main/java/com/xnotes/ailasso/{AiLassoT
 - `app/build.gradle.kts`: `AILASSO hook` signing config `ailassoTest`, created only when `AILASSO_KEYSTORE` is set (with `AILASSO_KS_PASS`, `AILASSO_KEY_ALIAS`, `AILASSO_KEY_PASS`) and used by the debug build type. Unset = Android debug key, so local builds and tests are unchanged.
 - Commits whose message contains `[skip ci]` do not trigger the workflow.
 
+
+## S7: Replace / Restore ink (step 1 of the formula-object series)
+
+### What the user gets
+After a recognition the result sheet has **Replace**. The lassoed strokes disappear and the recognised formula is drawn in their place, in the ink's colour, in both document modes (paged notes and the infinite canvas). It is an ordinary picture object: select it, move it, resize it, copy it, delete it. Selecting it on its own shows **Restore ink** in the selection bar; that removes the formula and brings the strokes back where the formula now stands. Replace and Restore are each one undo step (xnotes' `core/history`). Nothing else changed: Copy LaTeX / Close, and a lasso with no Replace tap, behave as before.
+
+### Design
+- **Object type: `ImageItem`** (D21). xnotes has a LaTeX-capable `TextItem` (math runs), but the infinite canvas has no text items at all (`CanvasCodec` drops them and the GL scene cannot draw them), so a text item cannot serve both modes. `ImageItem` is selectable, movable, resizable, exportable, saved and drawn by the GPU canvas in both modes already. The picture is a transparent PNG made by xnotes' own renderer (`MathRendering.formulaBitmap`, i.e. `io.github.huarangmeng:latex-*`, **MIT** per the POMs of latex-base / latex-parser / latex-renderer 1.5.0) in display style, 3 px per content px, longest side clamped to 256..2048 px; no new renderer. Files go to `cacheDir/ailasso/formulas` (wiped once per process; the saved note keeps its own copy in the bundle).
+- **Placement rule** (`FormulaPlacement.fit`, D21): uniform scale to the largest size that fits inside the *ink bounding box* (union of the strokes' `bounds()`, not the lasso loop), centred on it. A one-line formula is therefore about as tall as the handwriting was, a wide one as wide. A degenerate box (dot, flat line) is limited by its other side only; with neither, natural size. Colour = first stroke's ink colour, alpha forced opaque.
+- **Hidden ink = parked inside the formula** (D22). The strokes leave the page/canvas item list and live in `ImageItem.formula: FormulaLink(data, ink)`. Everything that renders, hit-tests, selects, erases, exports (PDF/image), thumbnails or searches reads the item list, so none of it can see hidden ink and **no per-feature hidden flag had to be added to any of them**. The strokes are the real `Stroke` objects (all pen data, cuts, colour), not ids: xnotes has no stable item ids (only per-save glue ids) and an id needs something to point at, and merging/re-recognising (step a) needs the geometry anyway. The swap is `core.Exchange` (pure JVM, generic over an `ItemSpace`): out-items leave, in-items enter at the topmost removed slot; `backward` puts every out-item back at its recorded slot, so undo is exact. Replace = `Exchange(ink -> [formula])`, Restore = `Exchange([formula] -> ink)`; `ReplaceInk` / `RestoreInk` wrap them as xnotes `Command`s (`touched()` reports page regions for the paged repaint; the canvas goes through `InfiniteDocument`, so its index and GPU buffers follow). Restore maps the ink from `placed` (where the formula was put) to the formula's current rect (`FormulaPlacement.mapping`), so a moved or resized formula gives back ink in the same place relative to it; undo restores the strokes' geometry from snapshots. A rotated picture's angle is ignored by Restore.
+- **Data model** (`FormulaReplacement`, `:ailasso:core`, JSON via `toJson`/`fromJson`): `version` (schema, now 1), `latex` (shown), `recognizedLatex` + `confidence` (the recogniser's original answer, never overwritten by edits), `alternatives: List<{latex, score}>` (beam top-k, empty today; `ResultState.Done.alternatives` already carries it to Replace), `placed` box. `edited` = `latex != recognizedLatex`. The hidden strokes are the second half of the link (`FormulaLink`, `:app`, because `Stroke` is an xnotes type).
+- **Upstream hook shape:** the editors call two functions of `com.xnotes.ailasso.AiHooks` (`pagedLasso` / `canvasLasso` at the lasso, `pagedRestore` / `canvasRestore` from the selection bar); everything else is new files.
+
+### Format change (D23)
+Image items of a replaced formula carry two **additive** keys, in both `DocumentCodec` (paged) and `CanvasCodec` (canvas): `"formula"`: the `FormulaReplacement` JSON as a string (like xnotes' own `"flow"` string), and `"formula_ink"`: an array of stroke objects in the normal stroke format. Plain pictures write neither, so old documents read and write unchanged and no manifest version changed. A build **without** this feature skips both keys (`else -> skipValue()`): the formula still shows as an ordinary picture and everything else loads; the hidden ink is not loaded and is **dropped the next time that build saves** (the picture stays). Unreadable `formula` JSON, or an empty ink array, loads as a plain picture. Cutting a formula with Insert space (room cut) or cropping it makes new plain pictures (no link); both are undoable.
+
+### Design for the next steps (not built; the model is ready)
+All three edit options are icons next to "Restore ink" in the `SelectionMenu` formula block (`CanvasMenus.kt`, `if (formula != null)`), each leading to the **same new command `UpdateFormula`** (swaps the item's picture file + rect + `FormulaReplacement` [+ ink for a]; one undo step; `FormulaReplacer.build` already makes the picture from LaTeX).
+- **(a) Draw over:** with the AI tool armed, strokes drawn over a formula's rect (or an explicit icon) are collected, merged with `link.ink` (hidden ink first, in z order; first map the hidden ink with `placed -> rect` and set `placed = rect` so both sets share coordinates), re-recognised with the same `Recognizer`, and the result replaces `recognizedLatex`, `confidence`, `alternatives` and `latex`. A **scratch-out gesture** over the formula reuses xnotes' scribble detection (`core/stroke/Scribble.kt`, the `onScribbleErase` path) and removes the hidden strokes it touches, then re-recognises; no strokes left = remove the formula. Needs the new strokes to be taken out of the item list as in Replace (same `Exchange`).
+- **(b) Alternatives:** `RecognitionInput.beams = k` plus `RecognitionResult.alternatives` (beam list from `LatexDecoder`) fill `ResultState.Done.alternatives`, which Replace already stores. An icon opens a list with a rendered preview per candidate (the `Latex` composable of `ResultDialog`); choosing one sets `latex` only (`recognizedLatex` stays).
+- **(c) Edit LaTeX:** an icon opens a text field with live preview; applying sets `latex` (so `edited` becomes true) and re-renders.
+
+### Upstream files touched in S7 (each line marked `AILASSO hook`)
+| File | Why |
+|---|---|
+| `core/model/ImageItem.kt` | field `formula: FormulaLink?` (the link to the hidden ink) |
+| `core/model/Clone.kt` | `deepCopy` of an image copies the hidden ink (pasted twins must not share strokes) |
+| `format/DocumentCodec.kt`, `format/CanvasCodec.kt` | write/read the two additive keys (6 small spots each: scratch fields, key parse, pending image, materialise, `writeImage`) |
+| `canvas/InteractionController.kt` | `endLasso`: call `AiHooks.pagedLasso` (was `AiLasso.onLasso` directly) |
+| `ui/InfiniteInteraction.kt` | new constructor callback `onAiLasso`; `endLasso` calls it (was `AiLasso.onLasso`) |
+| `ui/InfiniteEditor.kt` | passes `onAiLasso`; `selectedFormula` / `restoreSelectedInk` overrides; `aiChanged()` tail |
+| `ui/Editor.kt` | `selectedFormula` / `restoreSelectedInk` overrides (paged) |
+| `ui/CanvasMenus.kt` | `SelectionMenuHost.selectedFormula` / `restoreSelectedInk` (defaults) and the "Restore ink" button |
+
+New in `:app` (`com.xnotes.ailasso`): `AiHooks`, `FormulaLink`, `FormulaReplacer` (+ `FormulaRenderer`), `MathFormulaRenderer`, `InkSwapCommands` (`ReplaceInk`, `RestoreInk`, `CanvasSpace`). New in `:ailasso:core`: `FormulaReplacement` (+ `Box`, `FormulaAlternative`), `FormulaPlacement` (+ `BoxMap`), `InkSwap.kt` (`ItemSpace`, `ListSpace`, `Exchange`). New in `:ailasso:android`: `ReplaceTarget`; `AiLasso.onLasso(strokes, replaceTarget)`, `AiLasso.formulaDir`; Replace button and error line in `ResultDialog`; strings.
+
+### Tests
+JVM: `FormulaReplacementTest` (JSON round trip, escapes, unknown/missing fields, version, malformed), `FormulaPlacementTest`, `ExchangeTest` (hidden = not in the list, exact undo, idempotence, restore order, link integrity) in core; `FormulaReplacerTest` (fit, colour, link contents, null cases, deep copy, highlighter exclusion), `FormulaCommandsTest` (Replace/Restore through the real `History` on a `Page`, undo/redo of both, moved+scaled restore, canvas `InfiniteDocument`), `FormulaCodecTest` (paged and canvas save/reload, plain pictures write no keys, an older reader simulated by renamed keys, broken metadata) in `:app`. Device-only items: `docs/agents/testing.md`.
+
+### Open questions
+1. Ink colour on a dark theme: the picture is drawn in the strokes' stored colour; xnotes may display some ink colours inverted on dark paper (not checked), then the formula could look different from the ink it replaced. Needs a device look; the fix would be re-tinting from the LaTeX on theme change (the LaTeX is stored).
+2. Pictures are raster (3 px per content px, max 2048 px); a very large zoom on the canvas can look soft. A vector item (SVG asset through xnotes' `SvgReader`) is possible later.
+3. Restore from a selection tap only (as asked). A tap with the AI tool armed could offer it too.

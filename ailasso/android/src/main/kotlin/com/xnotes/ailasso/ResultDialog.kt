@@ -37,14 +37,18 @@ internal fun ResultDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val copied = stringResource(R.string.result_copied)
     val done = state as? ResultState.Done
+    val replaceError by AiLasso.replaceError.collectAsState()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.result_title)) },
-        text = { ResultBody(state) },
+        text = { ResultBody(state, replaceError) },
         confirmButton = {
             Row {
                 if (done != null) {
+                    if (AiLasso.canReplace) {
+                        TextButton(onClick = AiLasso::replaceWithResult) { Text(stringResource(R.string.result_replace)) }
+                    }
                     TextButton(onClick = {
                         copyText(context, "LaTeX", done.latex)
                         Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
@@ -57,7 +61,7 @@ internal fun ResultDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ResultBody(state: ResultState) {
+private fun ResultBody(state: ResultState, replaceError: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         when (state) {
             is ResultState.Done -> {
@@ -79,6 +83,9 @@ private fun ResultBody(state: ResultState) {
                     stringResource(R.string.result_stats, (state.confidence * PERCENT).roundToInt(), state.millis, state.strokes),
                     style = MaterialTheme.typography.bodySmall,
                 )
+                if (replaceError) {
+                    Text(stringResource(R.string.result_replace_failed), color = MaterialTheme.colorScheme.error)
+                }
             }
             is ResultState.Running ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -142,6 +142,10 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         onAudioTap = { tapAudio(it) },
         onPeelTape = { peelTape(it) },
         onUserMovedView = { AudioPlayback.userMoved(this) },
+        // AILASSO hook: the AI lasso with its Replace action
+        onAiLasso = { members, candidates ->
+            com.xnotes.ailasso.AiHooks.canvasLasso(members, candidates, { document }, history) { aiChanged() }
+        },
     )
 
     private val devicePxPerDp = appContext.resources.displayMetrics.density.toDouble()
@@ -1837,6 +1841,22 @@ class InfiniteEditor(context: Context) : ToolPopupHost, SelectionMenuHost, LongP
         if (v.contains(b.topLeft) && v.contains(Pt(b.right, b.bottom))) return
         viewport.centerOn(b.centerX, b.centerY)
         onViewChanged()
+    }
+
+    // AILASSO hook: "Restore ink" on a replaced formula, from the selection menu
+    override fun selectedFormula(): com.xnotes.core.model.ImageItem? = com.xnotes.ailasso.AiHooks.selectedFormula(selection.items)
+
+    override fun restoreSelectedInk() {
+        val formula = selectedFormula() ?: return
+        interaction.clearSelection()
+        com.xnotes.ailasso.AiHooks.canvasRestore(formula, document, history) { aiChanged() }
+    }
+
+    /** An AI replace or restore changed the items: same tail as every other edit that lands on the history. */
+    private fun aiChanged() {
+        markDirty()
+        refresh()
+        view.publish()
     }
 
     override fun selectedAudio(): com.xnotes.core.model.AudioItem? = selection.items.singleOrNull() as? com.xnotes.core.model.AudioItem

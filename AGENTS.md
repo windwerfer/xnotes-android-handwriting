@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## Purpose of this branch
-`handwriting-latex-test` adds an **"AI lasso"** tool to xnotes: lasso handwritten maths and get LaTeX back (a suggestion, ink is never replaced). All new code lives in the `ailasso` modules; upstream xnotes is touched only at minimal hook points. Status and design: `HANDOFF.md`. Decisions: `docs/agents/decisions.md`. Tests: `docs/agents/testing.md`. Model: `MODELS.md`.
+`handwriting-latex-test` adds an **"AI lasso"** tool to xnotes: lasso handwritten maths and get LaTeX back. Ink is only ever replaced by an explicit **Replace** (the strokes are hidden inside the formula object and one tap on Restore ink brings them back; HANDOFF S7). All new code lives in the `ailasso` modules; upstream xnotes is touched only at minimal hook points. Status and design: `HANDOFF.md`. Decisions: `docs/agents/decisions.md`. Tests: `docs/agents/testing.md`. Model: `MODELS.md`.
 
 ## Hard rules
 - NEVER add your own identity anywhere: no `Co-Authored-By` trailers, no `noreply@anthropic.com`, no "Generated with Claude" lines in commits, PR texts or files. All commits are authored by "Thomas Grok Bot Barth <windwerfer@gmail.com>"; the manager commits. Never push to master, never force-push, never touch git config.
@@ -13,10 +13,10 @@
 | Module | Kind | Role |
 |---|---|---|
 | `:app` | upstream xnotes | host app; depends on `:ailasso:android` |
-| `:ailasso:core` | pure Kotlin/JVM (`com.xnotes.ailasso.core`) | layer 1 + 2: own stroke type, renderer (`CvDraw`, `StrokeColourRenderer`), `PilResize`, `Preprocessor`, tokenizer/normaliser, decoder loop + confidence, `Recognizer` interface, `PipelineRecognizer`, `OnnxRecognizer`, `FakeRecognizer`, `ModelBundle` constants. CLI in `src/cli`. |
+| `:ailasso:core` | pure Kotlin/JVM (`com.xnotes.ailasso.core`) | layer 1 + 2 (+ the formula-object model: `FormulaReplacement` JSON, `FormulaPlacement`, `Exchange`): own stroke type, renderer (`CvDraw`, `StrokeColourRenderer`), `PilResize`, `Preprocessor`, tokenizer/normaliser, decoder loop + confidence, `Recognizer` interface, `PipelineRecognizer`, `OnnxRecognizer`, `FakeRecognizer`, `ModelBundle` constants. CLI in `src/cli`. |
 | `:ailasso:android` | Android library (`com.xnotes.ailasso`) | layer 3: entry point `AiLasso`, dialogs (model missing, result), `ModelSetup`, `RecognizerHost`, mode/settings, strings, icon, ORT Android dependency (debug only), debug manifest (INTERNET). |
 
-The toolbar button, mode menu and the xnotes-stroke-to-`InkStroke` adapter (`XnotesInk`) are new files in `:app/src/main/java/com/xnotes/ailasso/` (they need `:app`-internal UI pieces and xnotes types, so they cannot live in the library).
+The toolbar button, mode menu, the xnotes-stroke-to-`InkStroke` adapter (`XnotesInk`) and the Replace/Restore glue (`AiHooks`, `FormulaLink`, `FormulaReplacer`, `MathFormulaRenderer`, `InkSwapCommands`) are new files in `:app/src/main/java/com/xnotes/ailasso/` (they need `:app`-internal UI pieces and xnotes types, so they cannot live in the library).
 
 Three layers: (1) ink to model input and tokens to LaTeX, bit-exact with the Python reference; (2) `Recognizer` (ink in, LaTeX + confidence out; real and fake); (3) Android integration. `core` must never import `android.*` or xnotes types.
 

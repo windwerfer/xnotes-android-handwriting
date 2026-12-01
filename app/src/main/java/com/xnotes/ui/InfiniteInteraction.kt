@@ -128,6 +128,8 @@ class InfiniteInteraction(
     private val onPeelTape: (TapeItem) -> Unit = {},
     /** The view was panned or pinched by hand, as distinct from moved by the app. */
     private val onUserMovedView: () -> Unit = {},
+    /** AILASSO hook: the AI tool's lasso caught these items (and was matched against that back-to-front candidate list). */
+    private val onAiLasso: (List<CanvasItem>, List<CanvasItem>) -> Unit = { _, _ -> },
 ) {
 
     private val choreographer = Choreographer.getInstance()
@@ -1179,8 +1181,8 @@ class InfiniteInteraction(
             val candidates = itemsIn(bounds)
             val members = SelectionMath.lassoMembers(candidates, lassoPoints.toList())
             if (members.isNotEmpty() && com.xnotes.ailasso.AiLasso.isArmed) {
-                // AILASSO hook: the AI tool turns the lassoed ink into LaTeX instead of selecting it
-                com.xnotes.ailasso.AiLasso.onLasso(com.xnotes.ailasso.XnotesInk.fromCanvasItems(members, candidates))
+                // AILASSO hook: the AI tool turns the lassoed ink into LaTeX (and can replace it) instead of selecting it
+                onAiLasso(members, candidates)
             } else {
                 sel.select(members)
             }

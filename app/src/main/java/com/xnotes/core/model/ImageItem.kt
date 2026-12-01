@@ -38,6 +38,9 @@ class ImageItem(
     override var group: Int? = null
     override var sync: SyncMark? = null
 
+    /** AILASSO hook: set when this picture is a recognised formula standing in for ink; the ink hides inside it. */
+    var formula: com.xnotes.ailasso.FormulaLink? = null
+
     override fun paint(r: Renderer) = r.drawImage(image, rect, orientation, angle, flip, part)
 
     override fun bounds(): Rect = if (angle == 0.0) rect else Rect.bounding(corners())

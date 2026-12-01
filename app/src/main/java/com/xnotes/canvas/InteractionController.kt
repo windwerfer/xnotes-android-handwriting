@@ -2123,9 +2123,9 @@ class InteractionController(
             if (members.isEmpty()) {
                 clearSelection()
             } else if (com.xnotes.ailasso.AiLasso.isArmed) {
-                // AILASSO hook: the AI tool turns the lassoed ink into LaTeX instead of selecting it
+                // AILASSO hook: the AI tool turns the lassoed ink into LaTeX (and can replace it) instead of selecting it
                 clearSelection()
-                com.xnotes.ailasso.AiLasso.onLasso(com.xnotes.ailasso.XnotesInk.fromSelection(members, state.document.pages))
+                com.xnotes.ailasso.AiHooks.pagedLasso(members, state, history, onContentChanged)
             } else {
                 setSelection(members)
             }
