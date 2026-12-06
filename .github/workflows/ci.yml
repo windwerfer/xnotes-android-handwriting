@@ -1,0 +1,60 @@
+# CI for branch handwriting-latex-test: JVM tests and ktlint only (no emulator / instrumented tests).
+# The signed APK is built by ailasso-test-apk.yml, so this workflow does not assemble an APK itself;
+# testDebugUnitTest already compiles the whole debug variant (including the native build).
+# :app:lintDebug is deliberately left out: it takes ~3 min and fails with 312 errors (upstream xnotes code,
+# e.g. NewApi on Paint.blendMode), so it would be permanently red or pure noise.
+name: CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [handwriting-latex-test]
+  pull_request:
+    branches: [handwriting-latex-test]
+
+permissions:
+  contents: read
+
+# One run per ref; a newer push cancels the older run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Rejects a tampered gradle-wrapper.jar.
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: JDK 17 and Android SDK packages
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      # Caches ~/.gradle between runs; this branch writes it too (cache-read-only: false).
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: false
+
+      - name: Unit tests and ktlint
+        run: ./gradlew :ailasso:core:test :ailasso:core:ktlintCheck :ailasso:android:ktlintCheck testDebugUnitTest --console=plain
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/reports/ktlint/
+            **/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore

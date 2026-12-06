@@ -1,8 +1,9 @@
 # AI-lasso test APK (branch handwriting-latex-test only; not part of upstream xnotes).
-# Builds the arm64 debug variant (app id com.xnotes.windwerfer.debug), signs it with the MirrorWire
-# release key from the Actions secrets, checks the certificate and replaces the asset on the
-# pre-release ailasso-test-1. Secrets: KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEYSTORE_ALIAS, KEY_PASSWORD
-# (same names and decoding as MirrorWire's build.yml).
+# Builds the arm64 debug variant (app id com.xnotes.windwerfer.debug). With the MirrorWire release key
+# in the Actions secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEYSTORE_ALIAS, KEY_PASSWORD; same names and
+# decoding as MirrorWire's build.yml) it signs with that key, checks the certificate and replaces the asset
+# on the pre-release ailasso-test-1. Without KEYSTORE_BASE64 (e.g. a fork without secrets) it still builds
+# with the debug key and uploads the workflow artifact only.
 name: AI lasso test APK
 
 on:
@@ -32,15 +33,18 @@ jobs:
       - name: Release keystore
         # Pasting into the web form can add line breaks, spaces or invisible Unicode whitespace;
         # keep only base64 characters so base64 -d accepts it (as in MirrorWire's build.yml).
+        # HAVE_KEY tells the later steps whether this run is signed with the release key.
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::KEYSTORE_BASE64 is not set; refusing to publish a debug-key APK"
-            exit 1
+            echo "::warning::KEYSTORE_BASE64 is not set: building with the debug key, no certificate check, no release upload"
+            echo "HAVE_KEY=false" >> "$GITHUB_ENV"
+            exit 0
           fi
           printf '%s' "$KEYSTORE_BASE64" | LC_ALL=C tr -cd 'A-Za-z0-9+/=' | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "AILASSO_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "HAVE_KEY=true" >> "$GITHUB_ENV"
 
       - name: JDK 17 and Android SDK packages
         run: |
@@ -51,22 +55,31 @@ jobs:
           "$SDKM" "platforms;android-36" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > local.properties
 
+      # Caches ~/.gradle (dependencies, wrapper) between runs; this branch writes it too (cache-read-only: false).
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: false
+
       - name: Build signed arm64 debug APK
         env:
           AILASSO_KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           AILASSO_KEY_PASS: ${{ secrets.KEY_PASSWORD }}
           AILASSO_KEY_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
-        run: ./gradlew :app:assembleDebug --console=plain --no-daemon
+        run: ./gradlew :app:assembleDebug --console=plain
 
       - name: Check certificate, ABI, app id and telemetry removal
         run: |
           BT="$ANDROID_HOME/build-tools/35.0.0"
           APK=app/build/outputs/apk/debug/app-debug.apk
           "$BT/apksigner" verify --print-certs "$APK" | grep -v '^WARNING' | tee certs.txt
-          got=$(grep -m1 'certificate SHA-256 digest' certs.txt | awk '{print $NF}')
-          if [ "$got" != "$EXPECTED_CERT_SHA256" ]; then
-            echo "::error::certificate SHA-256 is $got, expected $EXPECTED_CERT_SHA256"
-            exit 1
+          if [ "$HAVE_KEY" = true ]; then
+            got=$(grep -m1 'certificate SHA-256 digest' certs.txt | awk '{print $NF}')
+            if [ "$got" != "$EXPECTED_CERT_SHA256" ]; then
+              echo "::error::certificate SHA-256 is $got, expected $EXPECTED_CERT_SHA256"
+              exit 1
+            fi
+          else
+            echo "::warning::certificate check skipped (debug-key build)"
           fi
           "$BT/aapt2" dump badging "$APK" | grep -q "package: name='com.xnotes.windwerfer.debug'"
           test "$("$BT/aapt2" dump badging "$APK" | grep '^native-code')" = "native-code: 'arm64-v8a'"
@@ -75,13 +88,29 @@ jobs:
             exit 1
           fi
           cp "$APK" "$APK_NAME"
-          sha256sum "$APK_NAME" | tee -a "$GITHUB_STEP_SUMMARY"
+          { echo '### APK sha256'; echo '```'; sha256sum "$APK_NAME"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           ls -l "$APK_NAME"
 
+      # The workflow artifact is always uploaded (also for debug-key builds).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: xnotes-ailasso-debug-arm64
+          path: ${{ env.APK_NAME }}
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Replace the release asset
+        if: env.HAVE_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber -R "$GITHUB_REPOSITORY"
+        run: |
+          # Create the pre-release (and its tag, at this commit) when it does not exist yet.
+          if ! gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "AI lasso test build" --notes "Test APK of branch handwriting-latex-test (replaced on every push)." \
+              -R "$GITHUB_REPOSITORY"
+          fi
+          gh release upload "$RELEASE_TAG" "$APK_NAME" --clobber -R "$GITHUB_REPOSITORY"
 
       - name: Remove the keystore
         if: always()
